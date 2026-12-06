@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"flag"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	idpv1alpha1 "github.com/ithaca-lab-org/idp-portal/operator/api/v1alpha1"
@@ -24,14 +26,18 @@ import (
 // Spinnaker's Gate. It shares nothing with the operator manager or the broker
 // but the API types.
 
+// Needed by the authn/authz filter that protects the metrics endpoint (secure serving).
+// +kubebuilder:rbac:groups=authentication.k8s.io,resources=tokenreviews,verbs=create
+// +kubebuilder:rbac:groups=authorization.k8s.io,resources=subjectaccessreviews,verbs=create
 func main() {
 	var (
-		metricsAddr string
-		probeAddr   string
-		leaderElect bool
-		enabled     bool
-		gateURL     string
-		orgs        string
+		metricsAddr   string
+		secureMetrics bool
+		probeAddr     string
+		leaderElect   bool
+		enabled       bool
+		gateURL       string
+		orgs          string
 	)
 	enabledDefault, err := strconv.ParseBool(envOr("DELIVERY_ENABLED", "false"))
 	if err != nil {
@@ -41,7 +47,8 @@ func main() {
 	flag.BoolVar(&enabled, "enabled", enabledDefault, "Run the controllers; false starts an idle process that makes no Gate call (env DELIVERY_ENABLED).")
 	flag.StringVar(&gateURL, "gate-url", envOr("GATE_URL", "http://gate.spinnaker.svc:8084"), "Spinnaker Gate base URL; /api/v1 is appended when it has no path (env GATE_URL).")
 	flag.StringVar(&orgs, "allowed-repo-orgs", envOr("DELIVERY_ALLOWED_REPO_ORGS", delivery.DefaultAllowedOrgs), "Comma separated GitHub owners a DeliveryPipeline repository may belong to (env DELIVERY_ALLOWED_REPO_ORGS).")
-	flag.StringVar(&metricsAddr, "metrics-bind-address", envOr("METRICS_BIND_ADDRESS", "0"), "Metrics endpoint address, plain HTTP, no authn; \"0\" disables it (env METRICS_BIND_ADDRESS).")
+	flag.StringVar(&metricsAddr, "metrics-bind-address", envOr("METRICS_BIND_ADDRESS", "0"), "Metrics endpoint address, for example \":8443\"; \"0\" disables it (env METRICS_BIND_ADDRESS).")
+	flag.BoolVar(&secureMetrics, "metrics-secure", true, "Serve metrics over HTTPS with Kubernetes authn/authz (the Prometheus ServiceAccount needs get on /metrics); false is plain HTTP without authentication.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", envOr("HEALTH_PROBE_BIND_ADDRESS", ":8081"), "Health and readiness probe address (env HEALTH_PROBE_BIND_ADDRESS).")
 	flag.BoolVar(&leaderElect, "leader-elect", true, "Enable leader election (default true: two controllers must never trigger the same run).")
 	zapOpts := zap.Options{Development: false}
@@ -74,9 +81,19 @@ func main() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(idpv1alpha1.AddToScheme(scheme))
 
+	metricsOpts := metricsserver.Options{
+		BindAddress:   metricsAddr,
+		SecureServing: secureMetrics,
+		// HTTP/2 is disabled to sidestep the rapid-reset class of CVEs.
+		TLSOpts: []func(*tls.Config){func(c *tls.Config) { c.NextProtos = []string{"http/1.1"} }},
+	}
+	if secureMetrics {
+		metricsOpts.FilterProvider = filters.WithAuthenticationAndAuthorization
+	}
+
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                 scheme,
-		Metrics:                metricsserver.Options{BindAddress: metricsAddr},
+		Metrics:                metricsOpts,
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         leaderElect,
 		LeaderElectionID:       "idp-delivery",

@@ -19,6 +19,7 @@ import (
 
 	"github.com/ithaca-lab-org/idp-portal/api/internal/api"
 	"github.com/ithaca-lab-org/idp-portal/api/internal/auth"
+	"github.com/ithaca-lab-org/idp-portal/api/internal/metrics"
 	"github.com/ithaca-lab-org/idp-portal/api/internal/orders"
 	"github.com/ithaca-lab-org/idp-portal/api/internal/pipelines"
 	"github.com/ithaca-lab-org/idp-portal/api/internal/pubsubpub"
@@ -202,13 +203,18 @@ func main() {
 	apiHandler.Routes(mux)
 	mux.Handle("GET /", webui.Handler())
 
+	// Metrics (idp-infra ADR 0013, phase 2c): off unless METRICS_ADDR is set (for example ":9090").
+	// Own listener, never routed by the gateway; the request middleware only wraps the public mux.
+	m := metrics.New()
+	m.Serve(ctx, os.Getenv("METRICS_ADDR"))
+
 	addr := os.Getenv("LISTEN_ADDR")
 	if addr == "" {
 		addr = ":8080"
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           m.Middleware(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

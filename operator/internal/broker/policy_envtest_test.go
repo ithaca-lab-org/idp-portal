@@ -198,7 +198,12 @@ func TestBrokerRBACIsExactlyTheMenu(t *testing.T) {
 		check{"get", "", "serviceaccounts", "", "team-x", false}, check{"create", "", "serviceaccounts", "", "team-x", false},
 		check{"get", "", "configmaps", "", "team-x", false},
 		check{"create", "rbac.authorization.k8s.io", "rolebindings", "", "team-x", false},
-		check{"create", "authentication.k8s.io", "tokenreviews", "", "", false},
+		// Secure metrics serving (ADR 0013 phase 2c): the authn/authz filter reviews each scrape's
+		// token. Create only: no other verb on these two, and no token minting.
+		check{"create", "authentication.k8s.io", "tokenreviews", "", "", true},
+		check{"create", "authorization.k8s.io", "subjectaccessreviews", "", "", true},
+		check{"get", "authentication.k8s.io", "tokenreviews", "", "", false},
+		check{"create", "", "serviceaccounts", "token", "team-x", false},
 		check{"get", "idp.ithaca-idp.com", "managedsecrets", "", "team-x", false},
 		check{"get", "coordination.k8s.io", "leases", "", "idp-system", true},
 		check{"create", "coordination.k8s.io", "leases", "", "idp-system", true},
