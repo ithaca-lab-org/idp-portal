@@ -183,7 +183,7 @@ The broker acts only in a namespace managed by a TeamNamespace (the same check a
 | `--project-number` (`PROJECT_NUMBER`) | (required) | numeric project number used in the member strings |
 | `--bucket-location` (`BUCKET_LOCATION`) | `us-central1` | location of new buckets |
 | `--give-up-after` (`BROKER_GIVE_UP_AFTER`) | `30m` | see above |
-| `--metrics-bind-address` (`METRICS_BIND_ADDRESS`) | `0` (off) | plain HTTP, no authn (the broker has no TokenReview rights) |
+| `--metrics-bind-address` (`METRICS_BIND_ADDRESS`) | `0` (off) | for example `:8443`; HTTPS with Kubernetes authn/authz when `--metrics-secure` (default true): the scraper's ServiceAccount needs `get` on `/metrics`; `--metrics-secure=false` is plain HTTP without authentication |
 | `--health-probe-bind-address` (`HEALTH_PROBE_BIND_ADDRESS`) | `:8081` | `/healthz`, `/readyz` |
 | `--leader-elect` | `false` | Lease `idp-broker` in `idp-system` |
 
@@ -225,7 +225,7 @@ A third binary, `cmd/delivery` (image `idp-delivery`, `Dockerfile.delivery`, Dep
 | `--enabled` (`DELIVERY_ENABLED`) | `false` | run the controllers; false is an idle process with probes and no Gate call |
 | `--gate-url` (`GATE_URL`) | `http://gate.spinnaker.svc:8084` | Gate; `/api/v1` is appended when the URL has no path |
 | `--allowed-repo-orgs` (`DELIVERY_ALLOWED_REPO_ORGS`) | `ithaca-lab-org` | comma separated GitHub owners |
-| `--metrics-bind-address` (`METRICS_BIND_ADDRESS`) | `0` (off) | plain HTTP |
+| `--metrics-bind-address` (`METRICS_BIND_ADDRESS`) | `0` (off) | for example `:8443`; HTTPS with Kubernetes authn/authz when `--metrics-secure` (default true): the scraper's ServiceAccount needs `get` on `/metrics`; `--metrics-secure=false` is plain HTTP without authentication |
 | `--health-probe-bind-address` (`HEALTH_PROBE_BIND_ADDRESS`) | `:8081` | `/healthz`, `/readyz` |
 | `--leader-elect` | `true` | Lease `idp-delivery` in `idp-system` |
 

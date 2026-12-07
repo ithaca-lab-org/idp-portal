@@ -13,6 +13,7 @@ import (
 	"cloud.google.com/go/pubsub/v2"
 
 	"github.com/ithaca-lab-org/idp-portal/notifier/internal/mail"
+	"github.com/ithaca-lab-org/idp-portal/notifier/internal/metrics"
 	"github.com/ithaca-lab-org/idp-portal/notifier/internal/notify"
 )
 
@@ -41,6 +42,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	met := metrics.New()
+	met.Serve(ctx, os.Getenv("METRICS_ADDR")) // off unless set, for example ":9090"
+
 	h := &notify.Handler{Sender: sender()}
 	client, err := pubsub.NewClient(ctx, mustEnv("PUBSUB_PROJECT"))
 	if err != nil {
@@ -51,13 +55,15 @@ func main() {
 
 	sub := client.Subscriber(mustEnv("PUBSUB_SUBSCRIPTION"))
 	slog.Info("notifier started")
-	err = sub.Receive(ctx, func(ctx context.Context, m *pubsub.Message) {
-		if err := h.Handle(ctx, m.Data); err != nil {
+	err = sub.Receive(ctx, func(ctx context.Context, msg *pubsub.Message) {
+		if err := h.Handle(ctx, msg.Data); err != nil {
 			slog.Warn("handling failed, will be redelivered", "err", err)
-			m.Nack()
+			msg.Nack()
+			met.Event(true)
 			return
 		}
-		m.Ack()
+		msg.Ack()
+		met.Event(false)
 	})
 	if err != nil {
 		slog.Error("receive", "err", err)
