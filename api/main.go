@@ -206,6 +206,10 @@ func main() {
 	// Metrics (idp-infra ADR 0013, phase 2c): off unless METRICS_ADDR is set (for example ":9090").
 	// Own listener, never routed by the gateway; the request middleware only wraps the public mux.
 	m := metrics.New()
+	if ma := os.Getenv("METRICS_ADDR"); ma != "" && ma == envOr("LISTEN_ADDR", ":8080") {
+		slog.Error("METRICS_ADDR must differ from LISTEN_ADDR: the metrics listener never shares the public port")
+		os.Exit(1)
+	}
 	m.Serve(ctx, os.Getenv("METRICS_ADDR"))
 
 	addr := os.Getenv("LISTEN_ADDR")

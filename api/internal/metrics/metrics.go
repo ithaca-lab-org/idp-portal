@@ -66,6 +66,16 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 // Unwrap lets http.ResponseController reach the underlying writer (Flush and so on).
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
+// knownMethod keeps the method label bounded: the server accepts any token as a method, and an
+// anonymous client must not be able to create a new series per invented method.
+func knownMethod(m string) string {
+	switch m {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions:
+		return m
+	}
+	return "other"
+}
+
 // Middleware counts every request. The route label is the ServeMux pattern ("GET /api/orders"), set
 // on the request once the mux has matched it, so its cardinality is bounded by the route table and
 // never holds a path parameter, a user or a namespace. Requests no pattern matched get "unmatched".
@@ -82,8 +92,9 @@ func (m *Metrics) Middleware(next http.Handler) http.Handler {
 		if code == 0 {
 			code = http.StatusOK
 		}
-		m.requests.WithLabelValues(r.Method, route, strconv.Itoa(code)).Inc()
-		m.duration.WithLabelValues(r.Method, route).Observe(time.Since(start).Seconds())
+		method := knownMethod(r.Method)
+		m.requests.WithLabelValues(method, route, strconv.Itoa(code)).Inc()
+		m.duration.WithLabelValues(method, route).Observe(time.Since(start).Seconds())
 	})
 }
 

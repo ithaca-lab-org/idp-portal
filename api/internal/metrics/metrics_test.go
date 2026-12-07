@@ -30,4 +30,12 @@ func TestMiddlewareLabelsByPatternNotPath(t *testing.T) {
 	if got := testutil.ToFloat64(m.requests.WithLabelValues("GET", "unmatched", "404")); got != 1 {
 		t.Fatalf("unmatched count = %v, want 1", got)
 	}
+
+	// Invented methods share one series.
+	for _, method := range []string{"FOO1", "FOO2", "FOO3"} {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, "/ok", nil))
+	}
+	if got := testutil.CollectAndCount(m.requests); got > 5 {
+		t.Fatalf("series = %d after invented methods, want a bounded number", got)
+	}
 }
