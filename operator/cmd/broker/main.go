@@ -32,6 +32,7 @@ var locationRe = regexp.MustCompile(`^[a-z]+(-[a-z0-9]+)*$`)
 // Needed by the authn/authz filter that protects the metrics endpoint (secure serving).
 // +kubebuilder:rbac:groups=authentication.k8s.io,resources=tokenreviews,verbs=create
 // +kubebuilder:rbac:groups=authorization.k8s.io,resources=subjectaccessreviews,verbs=create
+
 func main() {
 	var (
 		metricsAddr   string
