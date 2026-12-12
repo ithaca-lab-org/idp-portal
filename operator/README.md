@@ -229,6 +229,8 @@ A third binary, `cmd/delivery` (image `idp-delivery`, `Dockerfile.delivery`, Dep
 | `--health-probe-bind-address` (`HEALTH_PROBE_BIND_ADDRESS`) | `:8081` | `/healthz`, `/readyz` |
 | `--leader-elect` | `true` | Lease `idp-delivery` in `idp-system` |
 
+**Metrics** (when `--metrics-bind-address` is set, next to the controller-runtime ones; the only label is the phase, never a namespace, pipeline, commit or user): `idp_delivery_runs_finished_total{phase}` and `idp_delivery_run_duration_seconds{phase}` (SUCCEEDED or FAILED, creation to terminal phase), and the gauges `idp_delivery_runs{phase}` and `idp_delivery_pipelines{phase}` (counted from the manager's cache at scrape time, zero included). A run that stays RUNNING is failed after `RunTimeout` (30 minutes), so the duration is bounded.
+
 **RBAC** (`config/rbac/delivery-role.yaml`, ClusterRole and Role `idp-delivery`): get, list, watch on `deliverypipelines`, `deliveryruns`, `workloadidentities`; get, update on the first two `/status`; `events` create, patch; in `idp-system` Lease and core events for leader election. No Secrets, no writes on WorkloadIdentities.
 
 **Admission policy** (`config/policy/delivery-scope.yaml`): `idp-delivery-scope` lets only `idp-system:idp-delivery` UPDATE the status of the two kinds (spec, labels, annotations, ownerReferences, finalizers unchanged; `applicationName` must be `<ns>-<name>`); `idp-delivery-writers` refuses CREATE/UPDATE by anyone except `portal-api`, `idp-delivery` and `system:masters`. `idp-portal-scope` lets `portal-api` only CREATE the two kinds, in managed namespaces, without labels.

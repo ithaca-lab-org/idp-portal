@@ -113,6 +113,10 @@ func main() {
 			log.Error(err, "unable to set up controller", "controller", "DeliveryPipeline")
 			os.Exit(1)
 		}
+		if err := delivery.RegisterStateCollector(mgr.GetClient()); err != nil {
+			log.Error(err, "unable to register the delivery state metrics")
+			os.Exit(1)
+		}
 		if err := delivery.NewRunReconciler(mgr.GetClient(), cfg).SetupWithManager(mgr); err != nil {
 			log.Error(err, "unable to set up controller", "controller", "DeliveryRun")
 			os.Exit(1)

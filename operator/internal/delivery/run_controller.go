@@ -164,7 +164,11 @@ func (r *RunReconciler) timedOut(run *idpv1alpha1.DeliveryRun) bool {
 }
 
 func (r *RunReconciler) finish(ctx context.Context, run *idpv1alpha1.DeliveryRun, phase, msg string) error {
-	return r.setRun(ctx, run, phase, run.Status.ExecutionID, msg)
+	if err := r.setRun(ctx, run, phase, run.Status.ExecutionID, msg); err != nil {
+		return err
+	}
+	observeFinished(run, phase, r.now())
+	return nil
 }
 
 func (r *RunReconciler) setRun(ctx context.Context, run *idpv1alpha1.DeliveryRun, phase, execID, msg string) error {
