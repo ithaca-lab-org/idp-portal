@@ -28,7 +28,7 @@ Child specs are overwritten on every reconcile, so manual edits are reverted. Ex
 
 | Field | Rules |
 |---|---|
-| `metadata.name` | DNS-1123 label, at most 40 chars, not reserved (`default`, `kube-*`, `istio-*`, `gke-*`, `argocd`, `cert-manager`, `tailscale`, `identity`, `idp-system`, `echo`, `vault`, `vault-*`, `spinnaker`, `keycloak`) |
+| `metadata.name` | DNS-1123 label, at most 40 chars, not reserved (`default`, `kube-*`, `istio-*`, `gke-*`, `argocd`, `cert-manager`, `tailscale`, `identity`, `idp-system`, `echo`, `vault`, `vault-*`, `spinnaker`, `keycloak`, `monitoring`) |
 | `spec.businessUnit` | required DNS label, immutable |
 | `spec.owner` | required email (CEL), mutable (ownership transfer) |
 | `spec.size` | `small` (default) or `medium` |
@@ -228,6 +228,8 @@ A third binary, `cmd/delivery` (image `idp-delivery`, `Dockerfile.delivery`, Dep
 | `--metrics-bind-address` (`METRICS_BIND_ADDRESS`) | `0` (off) | for example `:8443`; HTTPS with Kubernetes authn/authz when `--metrics-secure` (default true): the scraper's ServiceAccount needs `get` on `/metrics`; `--metrics-secure=false` is plain HTTP without authentication |
 | `--health-probe-bind-address` (`HEALTH_PROBE_BIND_ADDRESS`) | `:8081` | `/healthz`, `/readyz` |
 | `--leader-elect` | `true` | Lease `idp-delivery` in `idp-system` |
+
+**Metrics** (when `--metrics-bind-address` is set, next to the controller-runtime ones; the only label is the phase, never a namespace, pipeline, commit or user): `idp_delivery_runs_finished_total{phase}` and `idp_delivery_run_duration_seconds{phase}` (SUCCEEDED or FAILED, creation to terminal phase), and the gauges `idp_delivery_runs{phase}` and `idp_delivery_pipelines{phase}` (counted from the manager's cache at scrape time, zero included). A run that stays RUNNING is failed after `RunTimeout` (30 minutes), so the duration is bounded.
 
 **RBAC** (`config/rbac/delivery-role.yaml`, ClusterRole and Role `idp-delivery`): get, list, watch on `deliverypipelines`, `deliveryruns`, `workloadidentities`; get, update on the first two `/status`; `events` create, patch; in `idp-system` Lease and core events for leader election. No Secrets, no writes on WorkloadIdentities.
 

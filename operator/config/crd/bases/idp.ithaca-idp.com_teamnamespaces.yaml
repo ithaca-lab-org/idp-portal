@@ -194,7 +194,7 @@ spec:
         - message: name is reserved for the platform
           rule: '!(self.metadata.name in [''default'', ''argocd'', ''cert-manager'',
             ''tailscale'', ''identity'', ''idp-system'', ''echo'', ''vault'', ''spinnaker'',
-            ''keycloak'']) && ![''kube-'', ''istio-'', ''gke-'', ''vault-''].exists(p,
+            ''keycloak'', ''monitoring'']) && ![''kube-'', ''istio-'', ''gke-'', ''vault-''].exists(p,
             self.metadata.name.startsWith(p))'
     served: true
     storage: true
